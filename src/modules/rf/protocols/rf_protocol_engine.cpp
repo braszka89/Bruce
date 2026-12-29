@@ -166,7 +166,7 @@ bool nativeFields(const Fields &f, RfCodes &out) {
 String rawFile(const std::vector<int> &pulses, uint32_t frequency, const String &preset) {
     std::ostringstream text;
     text << "Filetype: Flipper SubGhz RAW File\nVersion: 1\nFrequency: " << frequency
-         << "\nPreset: " << preset.c_str() << "\nProtocol: RAW\n";
+         << "\nPreset: " << rf_flipper_preset_name(preset).c_str() << "\nProtocol: RAW\n";
     for (size_t i = 0; i < pulses.size(); i++) {
         if (i % 512 == 0) text << (i ? "\n" : "") << "RAW_Data:";
         text << ' ' << pulses[i];
@@ -274,7 +274,7 @@ String rf_protocol_serialize(const RfCodes &code) {
     snprintf(hop, sizeof(hop), "%08lX", (unsigned long)code.hop);
     std::ostringstream out;
     out << "Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: " << code.frequency
-        << "\nPreset: " << code.preset.c_str()
+        << "\nPreset: " << rf_flipper_preset_name(code.preset).c_str()
         << "\nProtocol: " << rf_flipper_protocol_name(code.protocol).c_str() << "\nBit: " << code.Bit
         << "\nKey:";
     for (int i = 0; i < 16; i += 2) out << ' ' << key[i] << key[i + 1];

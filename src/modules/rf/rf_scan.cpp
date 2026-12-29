@@ -1044,7 +1044,7 @@ bool rfSaveSignal(float frequency, RfCodes codes, bool raw, char *key, bool auto
         return false;
     }
 
-    String subfile_out = rf_subghz_header(frequency);
+    String subfile_out = rf_subghz_header(frequency, raw);
     if (!raw) {
         codes.frequency = uint32_t(frequency * 1000000);
         subfile_out = rf_protocol_serialize(codes);
@@ -1057,9 +1057,9 @@ bool rfSaveSignal(float frequency, RfCodes codes, bool raw, char *key, bool auto
             codes.preset = "FuriHalSubGhzPresetOok650Async";
         }
 
-        subfile_out += "Preset: " + String(codes.preset) + "\n";
+        subfile_out += "Preset: " + rf_flipper_preset_name(codes.preset) + "\n";
         subfile_out += "Protocol: RAW\n";
-        subfile_out += "RAW_Data: " + codes.data;
+        subfile_out += rf_capture::rawLinesLikeRfScan(rf_capture::parseSignedDurations(codes.data.c_str())).c_str();
         filename = "raw.sub";
     }
 
@@ -1281,11 +1281,11 @@ String rfReceiveSignal(
             received.data.length() > 20) { // RAW data does not have "key", 20 is more than 5 transitions
             bool outRaw = raw || received.protocol == "RAW";
 
-            String subfile_out = rf_subghz_header(frequency);
+            String subfile_out = rf_subghz_header(frequency, outRaw);
             if (!outRaw && !received.decodedFile.isEmpty()) {
                 subfile_out = rf_protocol_serialize(received);
             } else if (!outRaw) {
-                subfile_out += "Preset: " + String(received.preset) + "\n";
+                subfile_out += "Preset: " + rf_flipper_preset_name(received.preset) + "\n";
                 subfile_out +=
                     "Protocol: " +
                     (received.protocol == "" ? String("RcSwitch") : rf_flipper_protocol_name(received.protocol)) + "\n";
@@ -1302,7 +1302,8 @@ String rfReceiveSignal(
                 subfile_out += "TE: " + String(received.te) + "\n";
             } else {
                 subfile_out +=
-                    "Preset: " + String(received.preset == "" ? String("Ook270Async") : received.preset) +
+                    "Preset: " +
+                    rf_flipper_preset_name(received.preset == "" ? String("Ook270Async") : received.preset) +
                     "\n";
                 subfile_out += "Protocol: RAW\n";
                 if (preset) {
@@ -1310,7 +1311,13 @@ String rfReceiveSignal(
                     subfile_out += "Bruce_RX_Registers: " + registers + "\n";
                 }
                 subfile_out += "Bruce_Buffer_Full: " + String(rx.bufferFull() ? 1 : 0) + "\n";
-                subfile_out += raw ? rawCapture : "RAW_Data: " + received.data;
+                if (raw) {
+                    subfile_out += rf_capture::rawLinesLikeRfScan(durations).c_str();
+                } else {
+                    subfile_out +=
+                        rf_capture::rawLinesLikeRfScan(rf_capture::parseSignedDurations(received.data.c_str()))
+                            .c_str();
+                }
             }
             // poll() has already rearmed RX; keep it active during decoding.
             if (!session) state.stop();

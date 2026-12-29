@@ -239,6 +239,13 @@ void rf_raw_record_create(RawRecording &recorded, bool &returnToMenu) {
     if (status.frequency < 300) return;
     recorded.frequency = status.frequency;
     setMHZ(status.frequency);
+    // Match RF Skaner receive profile: OOK, 270 kHz filter, 4.8 kbps.
+    if (bruceConfigPins.rfModule == CC1101_SPI_MODULE) {
+        ELECHOUSE_cc1101.setModulation(2);
+        ELECHOUSE_cc1101.setRxBW(270.0);
+        ELECHOUSE_cc1101.setDRate(4.8);
+        ELECHOUSE_cc1101.SetRx(status.frequency);
+    }
 
     // Erase sinewave animation
     tft.drawPixel(0, 0, 0);

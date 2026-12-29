@@ -28,7 +28,19 @@ static const PresetAlias rf_preset_aliases[] = {
     {"FuriHalSubGhzPreset2FSKDev476Async",  "2FSKDev476Async"},
     {"FuriHalSubGhzPresetMSK99_97KbAsync",  "MSK99_97KbAsync"},
     {"FuriHalSubGhzPresetGFSK9_99KbAsync",  "GFSK9_99KbAsync"},
+    // Old Bruce RAW recordings stored the receive profile as Preset: 0.
+    // RF Skaner listens with OOK and a 270 kHz filter, so those files map there.
+    {"0",                                   "Ook270Async"    },
 };
+
+String rf_flipper_preset_name(const String &name) {
+    const RfPreset *preset = rf_find_preset(name);
+    String canonical = preset ? String(preset->name) : name;
+    for (const auto &alias : rf_preset_aliases) {
+        if (canonical == alias.canonical && String(alias.alias).startsWith("FuriHal")) return alias.alias;
+    }
+    return canonical.isEmpty() ? String("FuriHalSubGhzPresetOok270Async") : canonical;
+}
 
 const RfPreset *rf_find_preset(const String &name) {
     // resolve a legacy alias to its canonical name first

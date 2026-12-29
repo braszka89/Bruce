@@ -518,7 +518,7 @@ bool IrRead::write_file(String filename, FS *fs) {
 
     if (!file) { return false; }
 
-    file.println("Filetype: Bruce IR File");
+    file.println("Filetype: IR signals file");
     file.println("Version: 1");
     file.println("#");
     file.println("# " + filename);

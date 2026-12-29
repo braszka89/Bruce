@@ -15,9 +15,9 @@ const int range_limits[4][2] = {
 };
 const char *subghz_frequency_ranges[] = {"300-348 MHz", "387-464 MHz", "779-928 MHz", "All ranges"};
 
-String rf_subghz_header(float frequencyMHz) {
-    return "Filetype: Bruce SubGhz File\nVersion: 1\n" + String("Frequency: ") +
-           String(int(frequencyMHz * 1000000)) + "\n";
+String rf_subghz_header(float frequencyMHz, bool raw) {
+    return String(raw ? "Filetype: Flipper SubGhz RAW File\n" : "Filetype: Flipper SubGhz Key File\n") +
+           "Version: 1\n" + String("Frequency: ") + String(long(frequencyMHz * 1000000.0f + 0.5f)) + "\n";
 }
 const float subghz_frequency_list[] = {
     /* 300 - 348 MHz Frequency Range */

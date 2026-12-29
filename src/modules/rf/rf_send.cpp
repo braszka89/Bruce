@@ -124,9 +124,9 @@ void select_menu_option(bool keeloq) {
 }
 
 void keeloq_save(RfCodes data) {
-    String subfile_out = "Filetype: Bruce SubGhz File\nVersion 1\n";
+    String subfile_out = "Filetype: Flipper SubGhz Key File\nVersion: 1\n";
     subfile_out += "Frequency: " + String(data.frequency) + "\n";
-    subfile_out += "Preset: " + String(data.preset == "" ? String("Ook650Async") : data.preset) + "\n";
+    subfile_out += "Preset: " + rf_flipper_preset_name(data.preset == "" ? String("Ook650Async") : data.preset) + "\n";
     subfile_out += "Protocol: KeeLoq\n";
     subfile_out += "Bit: " + String(data.Bit) + "\n";
 
@@ -294,6 +294,22 @@ bool readSubFile(FS *fs, const String &filepath, RfCodes &data) {
 
     databaseFile.close();
 
+    // Flipper splits one RAW capture across several RAW_Data lines.
+    // Join them so replay sends the whole wave, the same way RF Skaner
+    // replays one stored capture.
+    if (selected_code.protocol == "RAW" && rawDataList.size() > 1) {
+        String joined;
+        for (const auto &chunk : rawDataList) {
+            if (!joined.isEmpty()) joined += " ";
+            joined += chunk;
+        }
+        rawDataList.clear();
+        rawDataList.push_back(joined);
+    }
+    if (selected_code.preset == "0" || selected_code.preset.isEmpty()) {
+        selected_code.preset = "FuriHalSubGhzPresetOok270Async";
+    }
+
     if (!selected_code.protocol.isEmpty() && selected_code.protocol != "RAW" &&
         selected_code.protocol != "BinRAW" && selected_code.protocol != "KeeLoq" &&
         selected_code.protocol != "RcSwitch" && !rf_find_protocol(selected_code.protocol)) {
@@ -326,8 +342,8 @@ static bool transmitDecoded(const RfCodes &code, bool hideDefaultUI) {
         if (!hideDefaultUI) displayError("Cannot encode this signal", true);
         return false;
     }
-    String raw = rf_subghz_header(code.frequency / 1000000.0f);
-    raw += "Preset: " + code.preset + "\nProtocol: RAW\nRAW_Data:";
+    String raw = rf_subghz_header(code.frequency / 1000000.0f, true);
+    raw += "Preset: " + rf_flipper_preset_name(code.preset) + "\nProtocol: RAW\nRAW_Data:";
     for (int pulse : pulses) raw += " " + String(pulse);
     bool sent = rf_protocol_transmit_raw(raw.c_str());
     if (!sent && !hideDefaultUI) displayError("Transmission failed", true);
