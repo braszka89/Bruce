@@ -1,4 +1,9 @@
 #include "save.h"
+#include "protocols/rf_presets.h"
+#include "protocols/rf_raw_capture.h"
+#include <cmath>
+#include <vector>
+
 bool rf_raw_save(RawRecording recorded) {
     FS *fs = nullptr;
     if (!getFsStorage(fs) || fs == nullptr) {
@@ -24,51 +29,28 @@ bool rf_raw_save(RawRecording recorded) {
         return false;
     }
 
-    file.write((const uint8_t *)"Filetype: Bruce SubGhz File\n", 28);
-    file.write((const uint8_t *)"Version 1\n", 10);
-
-    char line[64];
-    int len = snprintf(line, sizeof(line), "Frequency: %d\n", (int)(recorded.frequency * 1000000));
-    file.write((const uint8_t *)line, len);
-
-    file.write((const uint8_t *)"Preset: 0\n", 10);
-    file.write((const uint8_t *)"Protocol: RAW\n", 14);
-    file.write((const uint8_t *)"RAW_Data: ", 10);
-
-    uint16_t values = 0;
+    std::vector<int> pulses;
     for (size_t i = 0; i < recorded.codes.size(); ++i) {
         size_t count = recorded.codeLengths[i];
         for (size_t j = 0; j < count; ++j) {
-            // RAW_Data must keep maximun 512 values per line
-            // https://github.com/flipperdevices/flipperzero-firmware/blob/dev/documentation/file_formats/SubGhzFileFormats.md#raw-files
-            // check after each addition
             auto &code = recorded.codes[i][j];
-            if (code.duration0 > 0) {
-                if (code.level0 != 1) file.write((const uint8_t *)"-", 1);
-                len = snprintf(line, sizeof(line), "%d ", code.duration0);
-                file.write((const uint8_t *)line, len);
-                values++;
-                if (values % 512 == 0) file.write((const uint8_t *)"\nRAW_Data: ", 11);
-            }
-            if (code.duration1 > 0) {
-                if (code.level1 != 1) file.write((const uint8_t *)"-", 1);
-                len = snprintf(line, sizeof(line), "%d ", code.duration1);
-                file.write((const uint8_t *)line, len);
-                values++;
-                if (values % 512 == 0) file.write((const uint8_t *)"\nRAW_Data: ", 11);
-            }
+            if (code.duration0 > 0) pulses.push_back(code.level0 == 1 ? (int)code.duration0 : -(int)code.duration0);
+            if (code.duration1 > 0) pulses.push_back(code.level1 == 1 ? (int)code.duration1 : -(int)code.duration1);
         }
-
         if (i < recorded.codes.size() - 1) {
-            len = snprintf(line, sizeof(line), "%d ", (int)(recorded.gaps[i] * -1000));
-            file.write((const uint8_t *)line, len);
-            values++;
-            if (values % 512 == 0) file.write((const uint8_t *)"\nRAW_Data: ", 11);
+            int gapUs = (int)recorded.gaps[i] * 1000;
+            if (gapUs < 1) gapUs = 1;
+            pulses.push_back(-gapUs);
         }
-
-        file.flush();
     }
 
+    const long frequencyHz = lroundf(recorded.frequency * 1000000.0f);
+    String header = "Filetype: Flipper SubGhz RAW File\nVersion: 1\nFrequency: " + String(frequencyHz) + "\n";
+    header += "Preset: " + rf_flipper_preset_name("Ook270Async") + "\n";
+    header += "Protocol: RAW\n";
+    header += rf_capture::rawLinesLikeRfScan(pulses).c_str();
+
+    file.print(header);
     file.close();
     displaySuccess(filename, true);
     return true;
